@@ -161,3 +161,71 @@ MIT — free for anyone to use, including commercially. The only condition is
 that the copyright notice stays with the code. See LICENSE.
 
 **Chad Edward Holland** (@holland202) · Sovereign Evolution · Oklahoma, USA
+
+### VERA on the official S metric
+
+`vera_score.py` scores the VERA experiment on BATADAL's ranking metric
+S = 0.5*S_TTD + 0.5*S_CLF, importing the scoring functions from
+`batadal_score.py` so the S here is the same S that produced 0.432
+elsewhere in this repo. Neither `batadal_score.py` nor `vera_batadal.py`
+is modified.
+
+**The reference point is 0.75, not F1.** Taormina et al. (2018) note that
+S is deliberately biased toward attack identification: an always-safe
+detector scores S = 0.25, and an always-under-attack detector scores
+S = 0.75. Both reproduce exactly here, which is what the anti-vacuity
+gate checks. Six of the seven competition entries cleared 0.75; the
+seventh (Aghashahi et al., S = 0.534) did not.
+
+Results at **alpha = 0.01**, the 99% certificate level `vera_batadal.py`
+committed to before any of this work, warm-up 1 tick:
+
+| arm | one-step predictor | S | vs naive 0.75 |
+|---|---|---|---|
+| ridge (VERA) | x_{t+1} = A x_t + b | **0.796** | +0.046 |
+| static | x_{t+1} = train mean | 0.745 | below |
+| persistence | x_{t+1} = x_t | 0.735 | below |
+| SENTINEL (this repo) | JSD sliding window | 0.432 | below |
+
+The controls are shown at their *best* S across the whole alpha sweep,
+which is the conservative comparison; at the matched alpha = 0.01 the
+gaps are larger (+0.182 over persistence, +0.140 over static). Both
+controls share VERA's split-conformal wrapper exactly and differ only in
+the one-step predictor, so the gap is attributable to the ridge dynamics
+rather than to the conformal layer.
+
+**What is not claimed.** Sweeping alpha over the test set and taking the
+maximum gives S = 0.803 at alpha = 0.05. That number is a post-hoc
+selection on labelled test data. The seven competition entries submitted
+a single detection report without ever seeing the labels, so no rank
+comparison against them is made here, in either direction. 0.796 is
+reported as the headline because alpha = 0.01 was fixed in advance.
+
+Registered predictions are in the file header, written before the first
+run. Verdicts:
+
+- **P0** anti-vacuity — PASS. All-zeros scores S_TTD 0.000, S_CLF 0.500.
+- **P1** ridge beats persistence by >= 0.02 S at *every* alpha —
+  **REFUTED, kept.** It fails at alpha = 0.001 by -0.016. The
+  registration was worded too strictly; the wording is the defect, not
+  the model. Left as written rather than rewritten to pass.
+- **P2** argmax_alpha S != argmax_alpha F1 — PASS. Over the sweep, S
+  peaks at alpha = 0.05 and F1 at alpha = 0.02. The certificate level
+  tuned for F1 is not the one that maximises the official score. This is
+  an observation about the metrics, not a tuning result.
+- **P3** S beats a circular-shift null (B = 999) — p = 0.0020, but weak
+  in two ways: the null mean is 0.695 and the null maximum, 0.806,
+  exceeds the observed value; and the test was run at the post-hoc
+  alpha = 0.05 rather than the pre-committed 0.01.
+- **P4** unrun, left open: drift-aware / non-exchangeable weighted
+  conformal to repair the 0.697 coverage failure in `vera_batadal.py`.
+
+Reproduce:
+
+```
+bash fetch_batadal.sh
+python3 vera_score.py ./batadal
+```
+
+Device-verified on a Galaxy S25 Ultra (aarch64, Python 3.14), reproducing
+a container run digit-for-digit including the shift-null p-value.
