@@ -229,3 +229,70 @@ python3 vera_score.py ./batadal
 
 Device-verified on a Galaxy S25 Ultra (aarch64, Python 3.14), reproducing
 a container run digit-for-digit including the shift-null p-value.
+
+### Drift-aware conformal: what repairing coverage costs
+
+`vera_batadal.py` registered clean-test coverage in [0.88, 0.92] at the
+90% certificate, measured 0.697, and the refutation was kept. The
+diagnosis on record was drift between the clean calibration year and the
+test year. `vera_drift.py` tests that diagnosis; `vera_aci_clip.py`
+corrects a defect found in doing so. Neither `vera_batadal.py`,
+`vera_score.py` nor `batadal_score.py` is modified.
+
+**The drift diagnosis is confirmed, not merely asserted.** Holding out
+the last 20% of the clean calibration year, the same pipeline gives
+coverage 0.907 there and 0.697 on the test year. The conformal layer is
+sound; the years differ. That is what the anti-vacuity control is for —
+it could have shown the pipeline was simply broken, and it did not.
+
+**Re-weighting cannot cross the year boundary.** Age-weighted
+non-exchangeable conformal (Barber et al. 2023, rho = 0.999) gives 0.675,
+slightly *worse* than unweighted. Every calibration point still precedes
+the test set, so the shift is between years, not within one.
+
+**Adaptive conformal repairs coverage, and it costs detection.** Online
+updating of the certificate level (Gibbs & Candes 2021) uses only whether
+the observed next state fell inside its own interval — no attack labels —
+so it is legitimate here. With the controller state correctly clipped it
+lands coverage at 0.905, inside the band.
+
+| method | clean-test coverage | S at alpha = 0.01 |
+|---|---|---|
+| fixed quantile | 0.697 | 0.796 |
+| age-weighted | 0.675 | — |
+| adaptive (clipped) | 0.905 | 0.749 |
+
+Coverage and detection are in tension on this data, and the exchange rate
+is **-0.047 S** for a coverage repair of +0.208.
+
+**A defect of ours, recorded rather than patched away.** `vera_drift.py`
+registered P2 (adaptive lands coverage in [0.88, 0.92]) and measured
+0.929 — refuted. The cause was in our harness, not the method: the ACI
+state variable was left unclipped while the quantile lookup clipped, so
+the controller integrated a windup term the threshold never saw, reaching
+alpha_t = -0.4740. `vera_aci_clip.py` registers that suspect in advance
+and confirms it (P7). The consequence is stated plainly: **P2 was never a
+test of adaptive conformal**, and the -0.246 cost that `vera_drift.py`
+reported for P3 was mostly our bug. The corrected cost is -0.047, about a
+fifth as large. Both files are left as written; P2 stands refuted as
+measured and P7 records why.
+
+**Also closed:** `vera_score.py`'s P3 ran its shift null at a post-hoc
+alpha. Re-run at the pre-committed alpha = 0.01, the null gives p = 0.0010
+with null maximum 0.790, below the observed 0.796 — a cleaner rejection
+than the original, which had a null maximum above its observed value.
+
+Open doors, unrun and deliberate: whether a smaller step size reaches the
+band without clipping at all (windup or step-size), and whether the
+exchange rate is specific to BATADAL's drift or general to split
+conformal on ICS telemetry — answerable only on a second benchmark.
+
+Reproduce:
+
+```
+python3 vera_drift.py ./batadal
+python3 vera_aci_clip.py ./batadal
+```
+
+Device-verified on a Galaxy S25 Ultra (aarch64, Python 3.14), both
+reproducing container runs digit-for-digit.
