@@ -1,3 +1,8 @@
+> **ARCHIVED 2026-12-12 — merged into [holland202/sentinel-hai-validation](https://github.com/holland202/sentinel-hai-validation)
+> under [`batadal-validation/`](https://github.com/holland202/sentinel-hai-validation/tree/main/batadal-validation),
+> with the full commit history of this repository.** Both repositories test the same SENTINEL detector.
+> Everything here stays readable at its last commit; new work happens there.
+
 # SENTINEL x BATADAL — Public Benchmark Validation
 *Vincit Omnia Veritas — Truth Conquers All.*
 
